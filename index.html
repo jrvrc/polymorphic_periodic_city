@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Polymorphic Compound City - Crystalline Skyline</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #030308;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+      user-select: none;
+    }
+
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 1;
+    }
+
+    /* Crosshair follows the mouse/touch cursor */
+    #crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      border: 2px solid rgba(0, 255, 200, 0.7);
+      border-radius: 50%;
+      z-index: 10;
+      transition: border-color 0.2s ease;
+    }
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(0, 255, 200, 0.7);
+    }
+    #crosshair::before {
+      top: 50%;
+      left: -6px;
+      right: -6px;
+      height: 1.5px;
+    }
+    #crosshair::after {
+      left: 50%;
+      top: -6px;
+      bottom: -6px;
+      width: 1.5px;
+    }
+
+    /* Controls Instruction UI */
+    #instructions {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      z-index: 10;
+      background: rgba(10, 15, 30, 0.85);
+      border: 1px solid rgba(0, 255, 255, 0.2);
+      border-radius: 8px;
+      padding: 15px 20px;
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      max-width: 320px;
+    }
+    #instructions h1 {
+      margin: 0 0 10px 0;
+      font-size: 1.1rem;
+      letter-spacing: 2px;
+      color: #00ffcc;
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(0, 255, 255, 0.3);
+      padding-bottom: 5px;
+    }
+    #instructions ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+    #instructions li {
+      margin-bottom: 5px;
+    }
+    #instructions strong {
+      color: #00ffcc;
+    }
+
+    /* Scanner HUD Detail Panel */
+    #hud {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      z-index: 10;
+      background: rgba(10, 15, 30, 0.85);
+      border: 2px solid #00ffcc;
+      border-radius: 10px;
+      width: 350px;
+      padding: 20px;
+      box-sizing: border-box;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 30px rgba(0, 255, 200, 0.15);
+      transition: border-color 0.3s ease;
+    }
+    .hud-title {
+      font-size: 0.8rem;
+      letter-spacing: 3px;
+      color: #00ffcc;
+      text-transform: uppercase;
+      margin-bottom: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .hud-title::after {
+      content: '';
+      flex-grow: 1;
+      height: 1px;
+      background: rgba(0, 255, 200, 0.3);
+      margin-left: 10px;
+    }
+    .placeholder {
+      font-size: 0.9rem;
+      color: #888;
+      text-align: center;
+      padding: 20px 0;
+      font-style: italic;
+    }
+    .compound-header {
+      display: flex;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+    .compound-formula {
+      font-size: 1.3rem;
+      font-weight: 900;
+      width: 80px;
+      height: 60px;
+      border: 3px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      margin-right: 15px;
+    }
+    .compound-meta {
+      display: flex;
+      flex-direction: column;
+    }
+    .compound-name {
+      font-size: 1.15rem;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+    .compound-type {
+      font-size: 0.8rem;
+      color: #bbb;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 5px;
+      margin-bottom: 15px;
+      font-size: 0.85rem;
+      border-top: 1px dashed rgba(255,255,255,0.1);
+      border-bottom: 1px dashed rgba(255,255,255,0.1);
+      padding: 10px 0;
+    }
+    .polymorph-section {
+      margin-top: 10px;
+    }
+    .section-title {
+      font-size: 0.8rem;
+      color: #00ffcc;
+      margin-bottom: 8px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .scan-status {
+      margin-top: 12px;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      font-weight: bold;
+      animation: blink 1.5s infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+  <div id="crosshair"></div>
+
+  <div id="instructions">
+    <h1>Compound Skyline</h1>
+    <ul>
+      <li><strong>Arrow Keys</strong>: Fly/Strafe (relative to camera direction)</li>
+      <li><strong>Look Up/Down</strong>: Adjust altitude while flying</li>
+      <li><strong>Mouse Drag / Touch Drag</strong>: Look around city</li>
+      <li><strong>Hover Crosshair</strong> over any floating lattice to scan its structural properties</li>
+    </ul>
+  </div>
+
+  <div id="hud">
+    <div class="hud-title">Polymorph Lattice Scanner</div>
+    <div id="hud-content">
+      <div class="placeholder">Point camera crosshair directly at any floating crystalline polymorph...</div>
+    </div>
+  </div>
+
+  <script>
+    // --- DATABASE: 54 Compounds packed in a 9x6 grid ---
+    const compoundsData = [
+      // ROW 0: High-Polymorph Networks (Tall Skyscrapers)
+      { name: "Silicon Carbide", formula: "SiC", type: "Covalent Semiconductor", color: 0x4caf50, gridX: 0, gridY: 0, polymorphs: [
+        { name: "3C-SiC (Beta Cubic)", geometry: "cubic", desc: "The only cubic polytype of silicon carbide, possessing a zinc-blende structure. It is highly valued in power electronics for its high electron mobility." },
+        { name: "2H-SiC (Wurtzite Hexagonal)", geometry: "hexagonal", desc: "A rare hexagonal polytype of silicon carbide. It possesses a wurtzite packing structure stable under specific deposition conditions." },
+        { name: "4H-SiC (Alpha Hexagonal)", geometry: "hexagonal", desc: "Features a four-layer hexagonal stacking repeat. It has a wider bandgap than 6H-SiC, making it the premier material for high-voltage power semiconductor devices." },
+        { name: "6H-SiC (Alpha Hexagonal)", geometry: "hexagonal", desc: "A hexagonal polytype with a repeating stacking sequence of six layers. It is highly stable and widely used as a substrate for growing blue LEDs." },
+        { name: "8H-SiC (Alpha Hexagonal)", geometry: "hexagonal", desc: "An eight-layer hexagonal stacking polytype representing one of the high-periodicity structures of silicon carbide." },
+        { name: "15R-SiC (Rhombohedral)", geometry: "rhombohedral", desc: "A complex rhombohedral polytype with a fifteen-layer stacking sequence. It represents one of the many thermodynamic packing variations of silicon carbide." }
+      ]},
+      { name: "Water (Ice)", formula: "H₂O", type: "Molecular Oxide", color: 0x00d2ff, gridX: 1, gridY: 0, polymorphs: [
+        { name: "Ice Iₕ (Standard Hexagonal)", geometry: "hexagonal", desc: "The standard hexagonal crystal phase of solid water. Its open hexagonal lattice configuration makes it less dense than liquid water, causing ordinary ice to float." },
+        { name: "Ice I_c (Metastable Cubic)", geometry: "cubic", desc: "A metastable, cubic crystalline form of ice. It naturally forms at extremely low temperatures in the upper atmosphere, sharing a crystal structure similar to diamond." },
+        { name: "Ice II (High-Density Rhombohedral)", geometry: "rhombohedral", desc: "A highly ordered rhombohedral phase formed by compressing ordinary ice at low temperatures. It is roughly 20% denser than Ice Iₕ." },
+        { name: "Ice III (Low-Temp Tetragonal)", geometry: "tetragonal", desc: "A proton-disordered tetragonal phase that forms at around -22°C under 300 MPa of pressure. It is slightly denser than liquid water." },
+        { name: "Ice IV (Metastable Rhombohedral)", geometry: "rhombohedral", desc: "A metastable rhombohedral phase of ice formed in the temperature range where Ice III and Ice V are typically generated." },
+        { name: "Ice V (Monoclinic Phase)", geometry: "rhombohedral", desc: "A complex monoclinic phase of ice formed under pressures of around 500 MPa. It features heavily distorted hydrogen-bond angles." },
+        { name: "Ice VI (Interpenetrating Tetragonal)", geometry: "tetragonal_open", desc: "A high-pressure tetragonal phase stable around 1 GPa. It consists of two interpenetrating independent hydrogen-bonded frameworks." },
+        { name: "Ice VII (High-Pressure Cubic)", geometry: "cubic_dense", desc: "A dense, high-pressure cubic phase stable above 2.2 GPa. It consists of two interpenetrating standard Ice I structures." },
+        { name: "Ice IX (Ordered Tetragonal)", geometry: "tetragonal", desc: "An ordered tetragonal phase of Ice obtained by cooling Ice III below -108°C at high pressures." },
+        { name: "Ice X (Symmetric Cubic)", geometry: "cubic", desc: "The extreme high-pressure symmetric cubic phase stable above 60 GPa, where hydrogen bonds collapse into a shared ionic network." }
+      ]},
+      { name: "Silica", formula: "SiO₂", type: "Covalent Network", color: 0xffaa00, gridX: 2, gridY: 0, polymorphs: [
+        { name: "α-Quartz (Low Trigonal)", geometry: "trigonal", desc: "The most stable low-pressure polymorph of silica on Earth's surface. Its trigonal lattice network exhibits strong piezoelectric properties, generating voltage under physical stress." },
+        { name: "β-Quartz (High Hexagonal)", geometry: "hexagonal", desc: "The high-temperature hexagonal polymorph of quartz, stable above 573°C with a slightly expanded unit cell." },
+        { name: "α-Cristobalite (Low Tetragonal)", geometry: "tetragonal", desc: "A tetragonal low-temperature polymorph of cristobalite, structurally related to cubic quartz but with different bond angles." },
+        { name: "β-Cristobalite (High Cubic)", geometry: "cubic", desc: "A high-temperature polymorph of silica. Stable above 1470°C, it features a highly open, cubic-like framework that structurally differs from standard quartz." },
+        { name: "Tridymite (High-Temp Orthorhombic)", geometry: "orthorhombic", desc: "A high-temperature, low-pressure polymorph of silica stable between 870°C and 1470°C. It forms complex, highly twinned orthorhombic crystal structures." },
+        { name: "Coesite (High-Pressure Monoclinic)", geometry: "rhombohedral", desc: "A very dense monoclinic form of silica. It is generated under extreme tectonic pressures deep within Earth's mantle or during hypervelocity impact cratering." },
+        { name: "Stishovite (High-Pressure Octahedral)", geometry: "octahedral", desc: "An extremely dense, high-pressure polymorph of silica formed during hypervelocity meteorite impacts. In this state, silicon achieves an unusual octahedral coordination with six oxygen atoms." },
+        { name: "Seifertite (Post-Stishovite Orthorhombic)", geometry: "orthorhombic", desc: "An extremely dense, high-pressure post-stishovite polymorph of silica discovered in heavily shocked meteorites." }
+      ]},
+      { name: "Alumina", formula: "Al₂O₃", type: "Refractory Oxide", color: 0x9c27b0, gridX: 3, gridY: 0, polymorphs: [
+        { name: "α-Alumina (Corundum Trigonal)", geometry: "trigonal", desc: "Known as Corundum, this is the stable phase of aluminum oxide. Its trigonal lattice is exceptionally hard, forming the basis for ruby and sapphire gemstones." },
+        { name: "γ-Alumina (Defect Spinel Cubic)", geometry: "cubic", desc: "A metastable cubic polymorph characterized by a defect spinel structure. It has a very high surface area, making it a critical catalyst support in industrial chemistry." },
+        { name: "δ-Alumina (Intermediate Tetragonal)", geometry: "tetragonal", desc: "An intermediate tetragonal phase formed during the thermal transition of aluminum hydroxides. It features complex, disordered cation distributions." },
+        { name: "θ-Alumina (Transition Monoclinic)", geometry: "rhombohedral", desc: "θ-Alumina is a monoclinic transition phase that forms at high temperatures just below the transition to stable alpha-corundum." }
+      ]},
+      { name: "Calcium Carbonate", formula: "CaCO₃", type: "Ionic Mineral", color: 0x8be34a, gridX: 4, gridY: 0, polymorphs: [
+        { name: "Calcite (Stable Trigonal)", geometry: "trigonal", desc: "The most stable polymorph of calcium carbonate under standard conditions. Characterized by a trigonal system, it is highly birefringent and is the main constituent of limestone." },
+        { name: "Aragonite (Metastable Orthorhombic)", geometry: "orthorhombic", desc: "An orthorhombic polymorph of calcium carbonate. Secreted biologically by marine organisms to form seashells and pearls, it is thermodynamically metastable at room temperature." }
+      ]},
+      { name: "Titanium Dioxide", formula: "TiO₂", type: "Transition Metal Oxide", color: 0x00bcd4, gridX: 5, gridY: 0, polymorphs: [
+        { name: "Rutile (Stable Tetragonal)", geometry: "tetragonal", desc: "The most common and thermodynamically stable polymorph of titanium dioxide. Its tetragonal structure gives it one of the highest refractive indices of any known mineral." },
+        { name: "Anatase (Metastable Tetragonal)", geometry: "tetragonal_open", desc: "A metastable tetragonal polymorph of titanium dioxide. It exhibits highly active photocatalytic properties under ultraviolet light, making it useful in self-cleaning surfaces." }
+      ]},
+      { name: "Boron Nitride", formula: "BN", type: "Covalent Network", color: 0xe91e63, gridX: 6, gridY: 0, polymorphs: [
+        { name: "h-BN (Hexagonal Layered)", geometry: "hexagonal", desc: "Hexagonal boron nitride is a layered material structurally analogous to graphite. It is a highly effective thermal conductor and lubricant, often referred to as white graphite." },
+        { name: "c-BN (Superhard Cubic)", geometry: "cubic", desc: "A cubic polymorph with a zinc-blende structure analogous to diamond. It is the second-hardest known material, exhibiting exceptional thermal and chemical stability at high temperatures." }
+      ]},
+      { name: "Zirconia", formula: "ZrO₂", type: "Structural Ceramic", color: 0xffeb3b, gridX: 7, gridY: 0, polymorphs: [
+        { name: "Monoclinic Zirconia", geometry: "rhombohedral", desc: "The stable phase of zirconium dioxide at room temperature. Upon heating above 1170°C, it undergoes a disruptive volume change as it transforms into a tetragonal structure." },
+        { name: "Cubic Zirconia (Stable Cubic)", geometry: "cubic", desc: "The highest-temperature polymorph of zirconia, stable above 2370°C. When doped and stabilized at room temperature, it forms optically flawless, diamond-like synthetic gemstones." }
+      ]},
+      { name: "Carbon (Allotropes)", formula: "C", type: "Elemental Solid", color: 0x9e9e9e, gridX: 8, gridY: 0, polymorphs: [
+        { name: "Diamond (Cubic Network)", geometry: "cubic", desc: "A metastable form of carbon where atoms are arranged in a strong tetrahedral covalent network. This ultra-rigid crystal lattice makes it exceptionally hard." },
+        { name: "Graphite (Hexagonal Layered)", geometry: "hexagonal", desc: "The most stable crystalline form of carbon under standard conditions, consisting of flat, hexagonal sheets of graphene loosely bonded together." }
+      ]},
+
+      // ROW 1: Industrial Minerals & Halides
+      { name: "Sodium Chloride", formula: "NaCl", type: "Ionic Halide", color: 0xff5722, gridX: 0, gridY: 1, polymorphs: [
+        { name: "Halite (Standard Cubic)", geometry: "cubic", desc: "Ordinary rock salt is the standard face-centered cubic polymorph of sodium chloride under ambient conditions, featuring alternating sodium and chlorine ions." },
+        { name: "NaCl-II (High-Pressure CsCl-type)", geometry: "cubic_dense", desc: "A high-pressure polymorph of salt that forms above 30 GPa. The lattice collapses into a highly compact, eight-fold coordinated body-centered cubic layout." }
+      ]},
+      { name: "Carbon Dioxide", formula: "CO₂", type: "Molecular Crystal", color: 0xff3d00, gridX: 1, gridY: 1, polymorphs: [
+        { name: "Dry Ice / Phase I (Cubic)", geometry: "cubic", desc: "Phase I carbon dioxide is the standard dry ice formed at atmospheric pressures. It consists of discrete molecular CO₂ units bound solely by weak, volatile van der Waals forces." },
+        { name: "Phase V (High-Pressure Polymeric)", geometry: "tetrahedral_net", desc: "A polymeric form of carbon dioxide synthesized under intense high pressures. Molecules lose their linear form to share oxygen vertices in a covalent network identical to quartz." }
+      ]},
+      { name: "Zinc Sulfide", formula: "ZnS", type: "Binary Chalcogenide", color: 0x795548, gridX: 2, gridY: 1, polymorphs: [
+        { name: "Sphalerite (Low-Temp Cubic)", geometry: "cubic", desc: "The low-temperature cubic polymorph of zinc sulfide and the primary ore of zinc. It features a face-centered cubic arrangement of sulfur with zinc in tetrahedral sites." },
+        { name: "Wurtzite (High-Temp Hexagonal)", geometry: "hexagonal", desc: "The high-temperature hexagonal polymorph of zinc sulfide, stable above 1020°C. It consists of hexagonal close-packed layers of atoms, widely studied in semiconductor physics." }
+      ]},
+      { name: "Iron Disulfide", formula: "FeS₂", type: "Metal Disulfide", color: 0x607d8b, gridX: 3, gridY: 1, polymorphs: [
+        { name: "Pyrite (Cubic Fool's Gold)", geometry: "cubic", desc: "The stable cubic polymorph of iron disulfide, known as fool's gold for its brassy luster. It features a cubic structure where disulfide (S₂)²⁻ dimers act as anions." },
+        { name: "Marcasite (Orthorhombic)", geometry: "orthorhombic", desc: "A metastable orthorhombic polymorph of iron disulfide. It is more brittle and chemically reactive than pyrite, easily weathering and releasing sulfuric acid in moist environments." }
+      ]},
+      { name: "Tin (II) Oxide", formula: "SnO", type: "Metal Oxide", color: 0x009688, gridX: 4, gridY: 1, polymorphs: [
+        { name: "Romarchite (Tetragonal Litharge)", geometry: "tetragonal", desc: "The stable tetragonal polymorph of tin (II) oxide, characterized by a blue-black color. It crystallizes in a layered litharge structure with square pyramidal tin coordination." },
+        { name: "Red SnO (Metastable Orthorhombic)", geometry: "orthorhombic", desc: "A metastable, red orthorhombic polymorph of tin (II) oxide. It forms under specific wet chemical conditions and is highly studied for its unique p-type semiconductor properties." }
+      ]},
+      { name: "Boron Oxide", formula: "B₂O₃", type: "Glass Former Network", color: 0x3f51b5, gridX: 5, gridY: 1, polymorphs: [
+        { name: "Trigonal Crystalline B₂O₃", geometry: "trigonal", desc: "The standard crystalline form of B₂O₃ consists of a network of trigonal planar BO₃ groups sharing oxygen vertices, forming a highly stable hexagonal-like ring system." },
+        { name: "Orthorhombic High-Pressure B₂O₃", geometry: "orthorhombic", desc: "A dense, high-pressure crystalline polymorph of B₂O₃ featuring tetrahedrally coordinated boron atoms, stable under pressures exceeding 2 GPa." }
+      ]},
+      { name: "Germanium Dioxide", formula: "GeO₂", type: "Metalloid Oxide", color: 0xe65100, gridX: 6, gridY: 1, polymorphs: [
+        { name: "Rutile-type GeO₂ (Stable Tetragonal)", geometry: "tetragonal", desc: "The tetragonal polymorph of germania features a rutile-like structure with six-fold coordinated germanium, stable at lower temperatures and highly insoluble in water." },
+        { name: "Quartz-type GeO₂ (Trigonal)", geometry: "trigonal", desc: "The trigonal polymorph of germania features a quartz-like network with four-fold germanium coordination. It is soluble in water and stable at high temperatures." }
+      ]},
+      { name: "Bismuth Trioxide", formula: "Bi₂O₃", type: "Heavy Metal Oxide", color: 0xd500f9, gridX: 7, gridY: 1, polymorphs: [
+        { name: "α-Bi₂O₃ (Stable Monoclinic)", geometry: "rhombohedral", desc: "α-Bismuth oxide is the stable monoclinic phase at room temperature. It exhibits a highly complex layered structure with asymmetric bismuth coordination." },
+        { name: "β-Bi₂O₃ (Tetragonal Phase)", geometry: "tetragonal", desc: "β-Bismuth oxide is a metastable tetragonal phase that forms during rapid cooling, displaying high oxygen ion conductivity suitable for fuel cell electrolytes." }
+      ]},
+      { name: "Sulfur (Allotropes)", formula: "S", type: "Elemental Solid", color: 0x8d6e63, gridX: 8, gridY: 1, polymorphs: [
+        { name: "Rhombic Sulfur (Alpha-S8)", geometry: "orthorhombic", desc: "The standard stable form of sulfur at room temperature, consisting of puckered crown-like S8 rings packed in an orthorhombic lattice." },
+        { name: "Monoclinic Sulfur (Beta-S8)", geometry: "rhombohedral", desc: "A high-temperature polymorph of sulfur stable above 95.6°C, exhibiting needle-like crystals in a monoclinic arrangement." }
+      ]},
+
+      // ROW 2: Oxides and Post-Transition Metals
+      { name: "Gallium Oxide", formula: "Ga₂O₃", type: "Semiconductor Oxide", color: 0x00bcd4, gridX: 0, gridY: 2, polymorphs: [
+        { name: "β-Ga₂O₃ (Stable Monoclinic)", geometry: "rhombohedral", desc: "The most stable polymorph of gallium oxide at high temperatures, featuring an unusually wide bandgap useful in high-power electronics." },
+        { name: "α-Ga₂O₃ (Trigonal Corundum)", geometry: "trigonal", desc: "A high-pressure trigonal phase possessing a dense corundum-type packing structure, promising for solar-blind deep-UV photodetectors." }
+      ]},
+      { name: "Iron (III) Oxide", formula: "Fe₂O₃", type: "Transition Metal Oxide", color: 0x795548, gridX: 1, gridY: 2, polymorphs: [
+        { name: "Hematite (Stable Trigonal)", geometry: "trigonal", desc: "The primary stable ore of iron, crystallizing in a trigonal corundum structure that displays weak ferromagnetism." },
+        { name: "Maghemite (Metastable Cubic)", geometry: "cubic", desc: "A cubic transition phase related to magnetite, featuring vacancy-ordered spinel networks that possess strong ferrimagnetic properties." }
+      ]},
+      { name: "Yttria", formula: "Y₂O₃", type: "Refractory Rare Earth", color: 0xffeb3b, gridX: 2, gridY: 2, polymorphs: [
+        { name: "C-type Y₂O₃ (Stable Cubic)", geometry: "cubic", desc: "The standard stable cubic structure of yttrium oxide, highly valued as a host material for optical lasers and phosphors." },
+        { name: "B-type Y₂O₃ (Monoclinic)", geometry: "rhombohedral", desc: "A dense monoclinic phase stabilized at extreme pressures, displaying heavily distorted metal coordination sites." }
+      ]},
+      { name: "Lead (II) Oxide", formula: "PbO", type: "Heavy Metal Oxide", color: 0xff9800, gridX: 3, gridY: 2, polymorphs: [
+        { name: "Litharge (Red Tetragonal)", geometry: "tetragonal", desc: "The stable red polymorph of lead oxide at room temperature, possessing a layered tetragonal structure held together by weak van der Waals forces." },
+        { name: "Massicot (Yellow Orthorhombic)", geometry: "orthorhombic", desc: "A yellow high-temperature orthorhombic polymorph of lead oxide, stable above 489°C and displaying distinct electrical properties." }
+      ]},
+      { name: "Cobalt (II) Oxide", formula: "CoO", type: "Transition Metal Oxide", color: 0x2196f3, gridX: 4, gridY: 2, polymorphs: [
+        { name: "Cubic CoO (Rocksalt-type)", geometry: "cubic", desc: "The stable cubic rocksalt phase of cobalt monoxide, widely used in ceramics to produce the characteristic deep blue glaze." },
+        { name: "Wurtzite CoO (Hexagonal)", geometry: "hexagonal", desc: "A metastable hexagonal polymorph of cobalt oxide, typically grown in thin-film architectures for advanced magnetic research." }
+      ]},
+      { name: "Copper (I) Iodide", formula: "CuI", type: "Binary Halide", color: 0xff5722, gridX: 5, gridY: 2, polymorphs: [
+        { name: "γ-CuI (Stable Cubic)", geometry: "cubic", desc: "The low-temperature cubic zinc-blende phase of copper iodide, exhibiting excellent p-type transparency and electrical conductivity." },
+        { name: "β-CuI (Wurtzite Hexagonal)", geometry: "hexagonal", desc: "A hexagonal transition phase stable between 369°C and 407°C, displaying enhanced ionic conductivity." }
+      ]},
+      { name: "Silver Iodide", formula: "AgI", type: "Binary Halide", color: 0xff7043, gridX: 6, gridY: 2, polymorphs: [
+        { name: "β-AgI (Stable Hexagonal)", geometry: "hexagonal", desc: "The stable hexagonal wurtzite phase of silver iodide, famous for its use in weather modification and cloud seeding." },
+        { name: "α-AgI (Superionic Cubic)", geometry: "cubic_dense", desc: "A high-temperature body-centered cubic phase where silver ions flow freely through a solid iodide frame, exhibiting extreme superionic conductivity." }
+      ]},
+      { name: "Nickel Sulfide", formula: "NiS", type: "Binary Chalcogenide", color: 0x8d6e63, gridX: 7, gridY: 2, polymorphs: [
+        { name: "Millerite (Stable Trigonal)", geometry: "trigonal", desc: "The low-temperature stable trigonal phase of nickel sulfide, forming slender, brass-yellow needle-like mineral crystals." },
+        { name: "α-NiS (High-Temp Hexagonal)", geometry: "hexagonal", desc: "The high-temperature hexagonal nickel-arsenide phase of NiS, displaying unique metallic electrical conduction profiles." }
+      ]},
+      { name: "Mercury (II) Sulfide", formula: "HgS", type: "Binary Chalcogenide", color: 0xd84315, gridX: 8, gridY: 2, polymorphs: [
+        { name: "Cinnabar (Red Trigonal)", geometry: "trigonal", desc: "The stable red trigonal polymorph of mercury sulfide, historically prized as the vivid pigment vermilion." },
+        { name: "Metacinnabar (Black Cubic)", geometry: "cubic", desc: "A metastable black cubic polymorph of mercury sulfide, crystallizing in a tetrahedral zinc-blende lattice." }
+      ]},
+
+      // ROW 3: Manganese, Antimony, and Pentoxides
+      { name: "Manganese Dioxide", formula: "MnO₂", type: "Transition Metal Oxide", color: 0x00bcd4, gridX: 0, gridY: 3, polymorphs: [
+        { name: "Pyrolusite (Stable Tetragonal)", geometry: "tetragonal", desc: "The stable tetragonal rutile-type phase of manganese dioxide, widely used in chemical dry-cell batteries." },
+        { name: "Ramsdellite (Orthorhombic)", geometry: "orthorhombic", desc: "A metastable orthorhombic polymorph of manganese dioxide, consisting of double chains of MnO₆ octahedra." }
+      ]},
+      { name: "Antimony Trioxide", formula: "Sb₂O₃", type: "Metalloid Oxide", color: 0x4caf50, gridX: 1, gridY: 3, polymorphs: [
+        { name: "Senarmontite (Cubic)", geometry: "cubic", desc: "The stable cubic phase of antimony trioxide at room temperature, consisting of discrete Sb₄O₆ molecular units." },
+        { name: "Valentinite (Orthorhombic)", geometry: "orthorhombic", desc: "The stable orthorhombic phase above 570°C, consisting of polymeric chains of linked antimony-oxygen coordination units." }
+      ]},
+      { name: "Arsenic Trioxide", formula: "As₂O₃", type: "Metalloid Oxide", color: 0x8bc34a, gridX: 2, gridY: 3, polymorphs: [
+        { name: "Arsenolite (Cubic)", geometry: "cubic", desc: "The stable cubic phase of arsenic trioxide, consisting of cage-like molecular clusters structurally similar to phosphorus oxides." },
+        { name: "Claudetite (Monoclinic)", geometry: "rhombohedral", desc: "A high-temperature monoclinic phase comprising polymeric sheets of linked arsenic and oxygen atoms." }
+      ]},
+      { name: "Tantalum Pentoxide", formula: "Ta₂O₅", type: "High-K Dielectric", color: 0x3f51b5, gridX: 3, gridY: 3, polymorphs: [
+        { name: "L-Ta₂O₅ (Stable Orthorhombic)", geometry: "orthorhombic", desc: "The low-temperature stable orthorhombic polymorph, widely utilized in high-performance optical coatings and microchips." },
+        { name: "H-Ta₂O₅ (Monoclinic Phase)", geometry: "rhombohedral", desc: "The high-temperature monoclinic polymorph, stable above 1360°C and possessing a highly dense packing network." }
+      ]},
+      { name: "Niobium Pentoxide", formula: "Nb₂O₅", type: "Transition Metal Oxide", color: 0x00bcd4, gridX: 4, gridY: 3, polymorphs: [
+        { name: "H-Nb₂O₅ (Monoclinic Stable)", geometry: "rhombohedral", desc: "The stable monoclinic phase of niobium pentoxide, displaying a complex unit cell with block-like corner-sharing octahedra." },
+        { name: "T-Nb₂O₅ (Orthorhombic)", geometry: "orthorhombic", desc: "An orthorhombic polymorph stabilized at low temperatures, promising for fast-charging lithium-ion battery electrodes." }
+      ]},
+      { name: "Tungsten Trioxide", formula: "WO₃", type: "Electrochromic Oxide", color: 0x009688, gridX: 5, gridY: 3, polymorphs: [
+        { name: "Monoclinic WO₃ (Stable RT)", geometry: "rhombohedral", desc: "The stable monoclinic phase of tungsten trioxide at room temperature, famous for its distinct electrochromic properties." },
+        { name: "Tetragonal WO₃ (High-Temp)", geometry: "tetragonal", desc: "A tetragonal high-temperature phase stable above 740°C, exhibiting a highly symmetric rhenium trioxide-type frame." }
+      ]},
+      { name: "Molybdenum Trioxide", formula: "MoO₃", type: "Transition Metal Oxide", color: 0x4caf50, gridX: 6, gridY: 3, polymorphs: [
+        { name: "α-MoO₃ (Orthorhombic Stable)", geometry: "orthorhombic", desc: "The stable layered orthorhombic phase of molybdenum trioxide, widely studied for its highly efficient electrochemical intercalation properties." },
+        { name: "β-MoO₃ (Monoclinic Phase)", geometry: "rhombohedral", desc: "A metastable monoclinic phase structurally related to rhenium trioxide, displaying a highly interconnected 3D octahedral frame." }
+      ]},
+      { name: "Uranium Dioxide", formula: "UO₂", type: "Nuclear Fuel Ceramic", color: 0xe53935, gridX: 7, gridY: 3, polymorphs: [
+        { name: "Cubic UO₂ (Fluorite-type)", geometry: "cubic", desc: "The standard stable cubic fluorite phase of uranium dioxide, forming the primary fuel material utilized in nuclear fission reactors." },
+        { name: "Orthorhombic U₃O₈ (Decomposed)", geometry: "orthorhombic", desc: "A dense orthorhombic phase of uranium oxide formed under highly oxidizing atmospheres at high temperatures." }
+      ]},
+      { name: "Cerium Dioxide", formula: "CeO₂", type: "Rare Earth Catalyst", color: 0xffeb3b, gridX: 8, gridY: 3, polymorphs: [
+        { name: "Fluorite CeO₂ (Stable Cubic)", geometry: "cubic", desc: "The standard stable cubic fluorite phase of cerium dioxide, highly prized as a solid electrolyte and industrial catalyst." },
+        { name: "Tetragonal CeO₂ (High-Pressure)", geometry: "tetragonal", desc: "A dense high-pressure tetragonal polymorph synthesized under intense static pressures exceeding 15 GPa." }
+      ]},
+
+      // ROW 4: Mineral Sulfates and Perovskites
+      { name: "Calcium Sulfate", formula: "CaSO₄", type: "Sulfate Mineral", color: 0x8be34a, gridX: 0, gridY: 4, polymorphs: [
+        { name: "Anhydrite (Orthorhombic)", geometry: "orthorhombic", desc: "The anhydrous stable orthorhombic phase of calcium sulfate, forming dense mineral beds in evaporite basins." },
+        { name: "Gypsum (Monoclinic Hydrated)", geometry: "rhombohedral", desc: "The highly common hydrated monoclinic phase of calcium sulfate, utilized extensively in plaster and drywall manufacturing." }
+      ]},
+      { name: "Barium Titanate", formula: "BaTiO₃", type: "Complex Perovskite", color: 0xffeb3b, gridX: 1, gridY: 4, polymorphs: [
+        { name: "Tetragonal BaTiO₃ (Ferroelectric)", geometry: "tetragonal", desc: "The stable tetragonal phase of barium titanate, displaying strong ferroelectric and piezoelectric behaviors at room temperature." },
+        { name: "Cubic BaTiO₃ (Paraelectric)", geometry: "cubic", desc: "The high-temperature paraelectric cubic phase stable above 120°C, displaying zero net spontaneous polarization." }
+      ]},
+      { name: "Lead Titanate", formula: "PbTiO₃", type: "Complex Perovskite", color: 0xffa726, gridX: 2, gridY: 4, polymorphs: [
+        { name: "Tetragonal PbTiO₃ (Stable)", geometry: "tetragonal", desc: "A highly polar tetragonal perovskite phase, displaying a very large spontaneous polarization at room temperature." },
+        { name: "Cubic PbTiO₃ (Paraelectric)", geometry: "cubic", desc: "The high-temperature paraelectric cubic phase stable above 490°C, marking its structural Curie transition point." }
+      ]},
+      { name: "Potassium Niobate", formula: "KNbO₃", type: "Complex Perovskite", color: 0xffeb3b, gridX: 3, gridY: 4, polymorphs: [
+        { name: "Orthorhombic KNbO₃ (Stable)", geometry: "orthorhombic", desc: "The stable orthorhombic perovskite phase of potassium niobate, widely utilized in nonlinear electro-optical applications." },
+        { name: "Tetragonal KNbO₃ (Intermediate)", geometry: "tetragonal", desc: "A tetragonal ferroelectric phase stable between 225°C and 435°C, displaying polar displacement along the Z-axis." }
+      ]},
+      { name: "Lithium Niobate", formula: "LiNbO₃", type: "Complex Ferroelectric", color: 0xffb74d, gridX: 4, gridY: 4, polymorphs: [
+        { name: "Trigonal LiNbO₃ (Stable RT)", geometry: "trigonal", desc: "The stable trigonal phase at room temperature, highly prized in telecommunications for its advanced electro-optic coefficients." },
+        { name: "LiNbO₃ (High-Pressure Ilmenite)", geometry: "rhombohedral", desc: "A dense high-pressure phase possessing an ilmenite-type packing structure with heavily distorted metal-oxygen layers." }
+      ]},
+      { name: "Zinc Oxide", formula: "ZnO", type: "II-VI Semiconductor", color: 0x4caf50, gridX: 5, gridY: 4, polymorphs: [
+        { name: "Wurtzite ZnO (Stable Hexagonal)", geometry: "hexagonal", desc: "The standard stable hexagonal phase of zinc oxide, widely studied for its prominent optoelectronic and piezoelectric properties." },
+        { name: "Rocksalt ZnO (High-Pressure)", geometry: "cubic_dense", desc: "A dense cubic rocksalt-type polymorph of zinc oxide formed under high static pressures exceeding 9 GPa." }
+      ]},
+      { name: "Cadmium Sulfide", formula: "CdS", type: "II-VI Semiconductor", color: 0x795548, gridX: 6, gridY: 4, polymorphs: [
+        { name: "Greenockite (Stable Hexagonal)", geometry: "hexagonal", desc: "The stable hexagonal greenockite phase of cadmium sulfide, highly valued as a vivid yellow semiconductor pigment." },
+        { name: "Hawleyite (Metastable Cubic)", geometry: "cubic", desc: "A metastable cubic polymorph of cadmium sulfide, crystallizing in a classic tetrahedral zinc-blende framework." }
+      ]},
+      { name: "Lead Sulfide", formula: "PbS", type: "IV-VI Semiconductor", color: 0xff5722, gridX: 7, gridY: 4, polymorphs: [
+        { name: "Galena (Stable Cubic)", geometry: "cubic", desc: "The stable cubic rocksalt phase of lead sulfide, forming the primary mineral ore of metallic lead." },
+        { name: "Orthorhombic PbS (High-Pressure)", geometry: "orthorhombic", desc: "A highly dense high-pressure orthorhombic polymorph of lead sulfide synthesized above 2.5 GPa." }
+      ]},
+      { name: "Tin Disulfide", formula: "SnS₂", type: "Binary Chalcogenide", color: 0x607d8b, gridX: 8, gridY: 4, polymorphs: [
+        { name: "Berndtite (Hexagonal Layered)", geometry: "hexagonal", desc: "The stable hexagonal phase of tin disulfide, crystallizing in a layered cadmium iodide-type network linked by van der Waals gaps." },
+        { name: "Cubic SnS₂ (High-Pressure)", geometry: "cubic_dense", desc: "A highly dense cubic polymorph synthesized under intense static pressures, showing advanced semiconductor behaviors." }
+      ]},
+
+      // ROW 5: Simple Refractory Oxides and Transition Metals
+      { name: "Beryllium Oxide", formula: "BeO", type: "Refractory Oxide", color: 0x00bcd4, gridX: 0, gridY: 5, polymorphs: [
+        { name: "Bromellite (Stable Hexagonal)", geometry: "hexagonal", desc: "The stable hexagonal wurtzite phase of beryllium oxide, possessing an exceptionally high thermal conductivity for an electrical insulator." },
+        { name: "Tetragonal BeO (High-Temp)", geometry: "tetragonal", desc: "A dense high-temperature tetragonal polymorph of beryllium oxide stable above 2100°C." }
+      ]},
+      { name: "Magnesium Oxide", formula: "MgO", type: "Refractory Oxide", color: 0x00bcd4, gridX: 1, gridY: 5, polymorphs: [
+        { name: "Periclase (Stable Cubic)", geometry: "cubic", desc: "The standard stable cubic rocksalt phase of magnesium oxide, serving as a highly effective refractory material." },
+        { name: "B2-type MgO (High-Pressure)", geometry: "cubic_dense", desc: "A highly dense high-pressure body-centered cubic polymorph synthesized at extreme pressures exceeding 100 GPa." }
+      ]},
+      { name: "Calcium Oxide", formula: "CaO", type: "Refractory Oxide", color: 0x00bcd4, gridX: 2, gridY: 5, polymorphs: [
+        { name: "Lime (Stable Cubic)", geometry: "cubic", desc: "The standard stable cubic rocksalt phase of calcium oxide, commonly known as quicklime and highly vital in industrial steel production." },
+        { name: "Tetragonal CaO (High-Pressure)", geometry: "tetragonal", desc: "A dense high-pressure tetragonal polymorph of calcium oxide synthesized above 50 GPa." }
+      ]},
+      { name: "Strontium Titanate", formula: "SrTiO₃", type: "Complex Perovskite", color: 0xffeb3b, gridX: 3, gridY: 5, polymorphs: [
+        { name: "Tauschite (Stable Cubic)", geometry: "cubic", desc: "The standard stable cubic perovskite phase of strontium titanate at room temperature, highly valued as an optical substrate." },
+        { name: "Tetragonal SrTiO₃ (Low-Temp)", geometry: "tetragonal", desc: "A tetragonal polymorph stable below -168°C, representing an antiferrodistortive structural phase transition." }
+      ]},
+      { name: "Copper (II) Oxide", formula: "CuO", type: "Transition Metal Oxide", color: 0x00bcd4, gridX: 4, gridY: 5, polymorphs: [
+        { name: "Tenorite (Stable Monoclinic)", geometry: "rhombohedral", desc: "The stable monoclinic phase of copper monoxide, displaying a complex layered structure with square planar copper coordination." },
+        { name: "Paramelaconite (Tetragonal)", geometry: "tetragonal", desc: "A rare metastable tetragonal polymorph of copper oxide, displaying distinct vacancy defect networks." }
+      ]},
+      { name: "Iron (II) Oxide", formula: "FeO", type: "Transition Metal Oxide", color: 0x795548, gridX: 5, gridY: 5, polymorphs: [
+        { name: "Wüstite (Stable Cubic)", geometry: "cubic", desc: "The standard stable cubic rocksalt phase of iron monoxide, typically presenting non-stoichiometric iron vacancy defects." },
+        { name: "Rhombohedral FeO (Low-Temp)", geometry: "rhombohedral", desc: "A low-temperature rhombohedral polymorph stable below -183°C, displaying unique antiferromagnetic alignment along the Z-axis." }
+      ]},
+      { name: "Nickel (II) Oxide", formula: "NiO", type: "Transition Metal Oxide", color: 0x00bcd4, gridX: 6, gridY: 5, polymorphs: [
+        { name: "Bunsenite (Stable Cubic)", geometry: "cubic", desc: "The standard stable cubic rocksalt phase of nickel monoxide, widely studied as a model Mott insulator." },
+        { name: "Rhombohedral NiO (Antiferromagnetic)", geometry: "rhombohedral", desc: "A distorted rhombohedral polymorph formed below 250°C, exhibiting unique magnetic domain rotations." }
+      ]},
+      { name: "Zinc Carbonate", formula: "ZnCO₃", type: "Ionic Mineral", color: 0x8be34a, gridX: 7, gridY: 5, polymorphs: [
+        { name: "Smithsonite (Stable Trigonal)", geometry: "trigonal", desc: "The stable trigonal phase of zinc carbonate, representing a key mineral ore historically called calamine." },
+        { name: "High-Pressure ZnCO₃ (Orthorhombic)", geometry: "orthorhombic", desc: "A dense high-pressure polymorph of zinc carbonate, displaying a heavily compressed distorted aragonite-type packing." }
+      ]},
+      { name: "Lead Carbonate", formula: "PbCO₃", type: "Ionic Mineral", color: 0x8be34a, gridX: 8, gridY: 5, polymorphs: [
+        { name: "Cerussite (Stable Orthorhombic)", geometry: "orthorhombic", desc: "The stable orthorhombic phase of lead carbonate, crystallizing in a highly symmetric aragonite-type structure." },
+        { name: "High-Pressure PbCO₃ (Cubic)", geometry: "cubic_dense", desc: "A highly dense cubic polymorph of lead carbonate synthesized under intense high pressures exceeding 15 GPa." }
+      ]}
+    ];
+
+    // --- SETUP: Three.js ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x020206);
+    scene.fog = new THREE.FogExp2(0x020206, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.up.set(0, 0, 1);
+    camera.position.set(0, -50, 26);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // --- LIGHTS ---
+    const ambientLight = new THREE.AmbientLight(0x22223a, 1.2);
+    scene.add(ambientLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    sunLight.position.set(30, -30, 60);
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0x00aaff, 0.5);
+    fillLight.position.set(-30, 30, -20);
+    scene.add(fillLight);
+
+    // --- BACKGROUND DECORATIVE STARS ---
+    const starGeometry = new THREE.BufferGeometry();
+    const starPositions = new Float32Array(1200 * 3);
+    for (let i = 0; i < 1200 * 3; i += 3) {
+      const radius = 180 + Math.random() * 80;
+      const u = Math.random();
+      const v = Math.random();
+      const theta = u * 2.0 * Math.PI;
+      const phi = Math.acos(2.0 * v - 1.0);
+      starPositions[i] = radius * Math.sin(phi) * Math.cos(theta);
+      starPositions[i+1] = radius * Math.sin(phi) * Math.sin(theta);
+      starPositions[i+2] = radius * Math.cos(phi);
+    }
+    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.6, transparent: true, opacity: 0.7 });
+    const starField = new THREE.Points(starGeometry, starMaterial);
+    scene.add(starField);
+
+    // --- GRID PLATFORM BASE ---
+    const gridHelper = new THREE.GridHelper(180, 36, 0x00ffff, 0x111b2e);
+    gridHelper.rotation.x = Math.PI / 2;
+    scene.add(gridHelper);
+
+    // --- PROCEDURAL LABEL GENERATOR ---
+    function createLabelTexture(text, colorHexStr) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 160;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 160, 64);
+      ctx.font = 'bold 36px monospace';
+      ctx.fillStyle = colorHexStr;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 80, 32);
+      const texture = new THREE.CanvasTexture(canvas);
+      return texture;
+    }
+
+    // --- ATOM & BOND SHAPE GENERATORS ---
+    function buildAtomMesh(pos, color, scale) {
+      const atomGeom = new THREE.SphereGeometry(0.12 * scale, 8, 8); 
+      const atomMat = new THREE.MeshStandardMaterial({
+        color: color,
+        roughness: 0.1,
+        metalness: 0.8,
+        emissive: color,
+        emissiveIntensity: 0.2
+      });
+      const mesh = new THREE.Mesh(atomGeom, atomMat);
+      mesh.position.copy(pos);
+      return mesh;
+    }
+
+    function buildBondMesh(p1, p2, scale) {
+      const direction = new THREE.Vector3().subVectors(p2, p1);
+      const length = direction.length();
+      const bondGeom = new THREE.CylinderGeometry(0.026 * scale, 0.026 * scale, length, 4); 
+      bondGeom.rotateX(Math.PI / 2);
+      const bondMat = new THREE.MeshStandardMaterial({
+        color: 0x888899,
+        roughness: 0.3,
+        metalness: 0.8,
+        transparent: true,
+        opacity: 0.75
+      });
+      const mesh = new THREE.Mesh(bondGeom, bondMat);
+      mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+      mesh.lookAt(p2);
+      return mesh;
+    }
+
+    // --- PROCEDURAL POLYMORPH GEOMETRY BUILDERS ---
+    function buildPolymorphStructure(geometryType, colorHex, scale) {
+      const group = new THREE.Group();
+      const atom = (pos) => group.add(buildAtomMesh(pos, colorHex, scale));
+      const bond = (p1, p2) => group.add(buildBondMesh(p1, p2, scale));
+
+      const type = geometryType.toLowerCase();
+
+      if (type === "cubic") {
+        const s = 0.4 * scale;
+        const corners = [];
+        for (let x of [-s, s]) {
+          for (let y of [-s, s]) {
+            for (let z of [-s, s]) {
+              const pt = new THREE.Vector3(x, y, z);
+              corners.push(pt);
+              atom(pt);
+            }
+          }
+        }
+        for (let i = 0; i < corners.length; i++) {
+          for (let j = i + 1; j < corners.length; j++) {
+            const dist = corners[i].distanceTo(corners[j]);
+            if (dist < s * 2.1 && dist > s * 1.9) {
+              bond(corners[i], corners[j]);
+            }
+          }
+        }
+
+      } else if (type === "cubic_dense") {
+        const s = 0.45 * scale;
+        const center = new THREE.Vector3(0, 0, 0);
+        atom(center);
+        const corners = [];
+        for (let x of [-s, s]) {
+          for (let y of [-s, s]) {
+            for (let z of [-s, s]) {
+              const pt = new THREE.Vector3(x, y, z);
+              corners.push(pt);
+              atom(pt);
+              bond(center, pt);
+            }
+          }
+        }
+
+      } else if (type === "hexagonal") {
+        const r = 0.45 * scale;
+        const h = 0.35 * scale;
+        const tops = [], bots = [];
+        for (let i = 0; i < 6; i++) {
+          const theta = (i / 6) * Math.PI * 2;
+          tops.push(new THREE.Vector3(r * Math.cos(theta), r * Math.sin(theta), h));
+          bots.push(new THREE.Vector3(r * Math.cos(theta), r * Math.sin(theta), -h));
+        }
+        tops.forEach(pt => atom(pt));
+        bots.forEach(pt => atom(pt));
+        for (let i = 0; i < 6; i++) {
+          bond(tops[i], tops[(i + 1) % 6]);
+          bond(bots[i], bots[(i + 1) % 6]);
+          bond(tops[i], bots[i]);
+        }
+
+      } else if (type === "rhombohedral" || type === "trigonal") {
+        const s = 0.4 * scale;
+        const shearX = 0.15 * scale;
+        const corners = [];
+        for (let x of [-s, s]) {
+          for (let y of [-s, s]) {
+            for (let z of [-s, s]) {
+              const pt = new THREE.Vector3(x + (z > 0 ? shearX : -shearX), y, z);
+              corners.push(pt);
+              atom(pt);
+            }
+          }
+        }
+        for (let i = 0; i < corners.length; i++) {
+          for (let j = i + 1; j < corners.length; j++) {
+            const dist = corners[i].distanceTo(corners[j]);
+            if (dist < s * 2.5 && dist > s * 1.5) {
+              bond(corners[i], corners[j]);
+            }
+          }
+        }
+
+      } else if (type === "tetragonal") {
+        const w = 0.35 * scale;
+        const h = 0.55 * scale;
+        const corners = [];
+        for (let x of [-w, w]) {
+          for (let y of [-w, w]) {
+            for (let z of [-h, h]) {
+              const pt = new THREE.Vector3(x, y, z);
+              corners.push(pt);
+              atom(pt);
+            }
+          }
+        }
+        for (let i = 0; i < corners.length; i++) {
+          for (let j = i + 1; j < corners.length; j++) {
+            const dx = Math.abs(corners[i].x - corners[j].x);
+            const dy = Math.abs(corners[i].y - corners[j].y);
+            const dz = Math.abs(corners[i].z - corners[j].z);
+            if ((dx > 0 && dy === 0 && dz === 0) || (dx === 0 && dy > 0 && dz === 0) || (dx === 0 && dy === 0 && dz > 0)) {
+              bond(corners[i], corners[j]);
+            }
+          }
+        }
+
+      } else if (type === "tetragonal_open") {
+        const w = 0.45 * scale;
+        const h = 0.32 * scale;
+        const p1 = new THREE.Vector3(0, 0, h);
+        const p2 = new THREE.Vector3(0, 0, -h);
+        const midPoints = [
+          new THREE.Vector3(w, 0, 0),
+          new THREE.Vector3(-w, 0, 0),
+          new THREE.Vector3(0, w, 0),
+          new THREE.Vector3(0, -w, 0)
+        ];
+        atom(p1); atom(p2);
+        midPoints.forEach(pt => {
+          atom(pt);
+          bond(p1, pt);
+          bond(p2, pt);
+        });
+
+      } else if (type === "orthorhombic") {
+        const dx = 0.28 * scale;
+        const dy = 0.42 * scale;
+        const dz = 0.55 * scale;
+        const corners = [];
+        for (let x of [-dx, dx]) {
+          for (let y of [-dy, dy]) {
+            for (let z of [-dz, dz]) {
+              const pt = new THREE.Vector3(x, y, z);
+              corners.push(pt);
+              atom(pt);
+            }
+          }
+        }
+        for (let i = 0; i < corners.length; i++) {
+          for (let j = i + 1; j < corners.length; j++) {
+            const xDiff = Math.abs(corners[i].x - corners[j].x);
+            const yDiff = Math.abs(corners[i].y - corners[j].y);
+            const zDiff = Math.abs(corners[i].z - corners[j].z);
+            const countDiff = (xDiff > 0 ? 1 : 0) + (yDiff > 0 ? 1 : 0) + (zDiff > 0 ? 1 : 0);
+            if (countDiff === 1) {
+              bond(corners[i], corners[j]);
+            }
+          }
+        }
+
+      } else if (type === "octahedral") {
+        const center = new THREE.Vector3(0, 0, 0);
+        const r = 0.48 * scale;
+        const nodes = [
+          new THREE.Vector3(r, 0, 0), new THREE.Vector3(-r, 0, 0),
+          new THREE.Vector3(0, r, 0), new THREE.Vector3(0, -r, 0),
+          new THREE.Vector3(0, 0, r), new THREE.Vector3(0, 0, -r)
+        ];
+        atom(center);
+        nodes.forEach(pt => {
+          atom(pt);
+          bond(center, pt);
+        });
+        for (let i = 0; i < 4; i++) {
+          const next = (i + 1) % 4;
+          bond(nodes[i], nodes[next]);
+          bond(nodes[i], nodes[4]);
+          bond(nodes[i], nodes[5]);
+        }
+
+      } else {
+        const center = new THREE.Vector3(0, 0, 0);
+        const armVal = 0.42 * scale;
+        const p = [
+          new THREE.Vector3(armVal, armVal, armVal),
+          new THREE.Vector3(-armVal, -armVal, armVal),
+          new THREE.Vector3(-armVal, armVal, -armVal),
+          new THREE.Vector3(armVal, -armVal, -armVal)
+        ];
+        atom(center);
+        p.forEach(pt => {
+          atom(pt);
+          bond(center, pt);
+        });
+      }
+
+      return group;
+    }
+
+    // --- CITY GENERATION: Setup 9x6 Grid layout ---
+    const buildingsGroup = new THREE.Group();
+    const buildingMeshes = [];
+    const floorSpacingZ = 2.4; 
+    const spacingX = 6.0; // Densely packed grid offsets
+    const spacingY = 6.0;
+
+    compoundsData.forEach(comp => {
+      // Shift coordinates so grid center (9x6) aligns near origin (0, 0)
+      const x = (comp.gridX - 4.0) * spacingX;
+      const y = (comp.gridY - 2.5) * spacingY;
+      const numPolymorphs = comp.polymorphs.length;
+      const baseColor = comp.color;
+      const colorHexStr = '#' + baseColor.toString(16).padStart(6, '0');
+
+      // Build polymorph phases stacked vertically
+      for (let i = 0; i < numPolymorphs; i++) {
+        const poly = comp.polymorphs[i];
+        // Optimized size scaling so ultra-high skyscrapers remain clearly visible
+        const scaleFactor = Math.pow(0.92, i); 
+
+        const polyGroup = new THREE.Group();
+        const zPos = i * floorSpacingZ + 1.0;
+        polyGroup.position.set(x, y, zPos);
+
+        // 1. Hover Platform Pedestal
+        const diskGeom = new THREE.CylinderGeometry(1.4 * scaleFactor, 1.4 * scaleFactor, 0.05, 12); 
+        diskGeom.rotateX(Math.PI / 2);
+        const diskMat = new THREE.MeshStandardMaterial({
+          color: baseColor,
+          roughness: 0.1,
+          metalness: 0.9,
+          transparent: true,
+          opacity: 0.25,
+          emissive: baseColor,
+          emissiveIntensity: 0.15
+        });
+        const disk = new THREE.Mesh(diskGeom, diskMat);
+        disk.position.set(0, 0, -0.75);
+        polyGroup.add(disk);
+
+        const diskEdges = new THREE.EdgesGeometry(diskGeom);
+        const diskOutline = new THREE.LineSegments(diskEdges, new THREE.LineBasicMaterial({ color: baseColor, transparent: true, opacity: 0.5 }));
+        diskOutline.position.set(0, 0, -0.75);
+        polyGroup.add(diskOutline);
+
+        // 2. Crystalline Procedural Shape
+        const structuralShape = buildPolymorphStructure(poly.geometry, baseColor, scaleFactor);
+        polyGroup.add(structuralShape);
+
+        // Attach custom Metadata (for identification during Raycast scanning)
+        polyGroup.userData = {
+          compound: comp,
+          polymorph: poly,
+          floorIndex: i,
+          baseColor: baseColor,
+          platform: disk,
+          worldX: x,
+          worldY: y
+        };
+
+        buildingsGroup.add(polyGroup);
+        buildingMeshes.push(polyGroup);
+      }
+
+      // Add a hovering chemical formula label directly above the building tower
+      const totalHeight = numPolymorphs * floorSpacingZ;
+      const labelMat = new THREE.SpriteMaterial({
+        map: createLabelTexture(comp.formula, colorHexStr),
+        transparent: true
+      });
+      const sprite = new THREE.Sprite(labelMat);
+      sprite.position.set(x, y, totalHeight + 0.8);
+      sprite.scale.set(3.2, 1.3, 1);
+      scene.add(sprite);
+    });
+
+    scene.add(buildingsGroup);
+
+    // --- INTERACTIVE FLIGHT SYSTEM ---
+    const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+
+    window.addEventListener('keydown', e => {
+      if (e.key in keys) keys[e.key] = true;
+    });
+
+    window.addEventListener('keyup', e => {
+      if (e.key in keys) keys[e.key] = false;
+    });
+
+    let yaw = 0;
+    let pitch = -0.4;
+    let isMouseDown = false;
+    let previousMousePosition = { x: 0, y: 0 };
+
+    function handleLookStart(x, y) {
+      isMouseDown = true;
+      previousMousePosition = { x, y };
+    }
+
+    function handleLookMove(x, y) {
+      if (!isMouseDown) return;
+      const deltaX = x - previousMousePosition.x;
+      const deltaY = y - previousMousePosition.y;
+
+      yaw -= deltaX * 0.0035;
+      pitch -= deltaY * 0.0035;
+
+      pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch));
+      previousMousePosition = { x, y };
+    }
+
+    window.addEventListener('mousedown', e => handleLookStart(e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => handleLookMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', () => isMouseDown = false);
+
+    window.addEventListener('touchstart', e => {
+      if (e.touches.length > 0) handleLookStart(e.touches[0].clientX, e.touches[0].clientY);
+    });
+    window.addEventListener('touchmove', e => {
+      if (e.touches.length > 0) handleLookMove(e.touches[0].clientX, e.touches[0].clientY);
+    });
+    window.addEventListener('touchend', () => isMouseDown = false);
+
+    // --- MOUSE TRACKING & INTERACTIVE CROSSHAIR ---
+    const mouse = new THREE.Vector2(0, 0);
+
+    function updateCrosshairAndMouse(clientX, clientY) {
+      mouse.x = (clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+
+      const crosshair = document.getElementById('crosshair');
+      crosshair.style.left = clientX + 'px';
+      crosshair.style.top = clientY + 'px';
+    }
+
+    window.addEventListener('mousemove', e => {
+      updateCrosshairAndMouse(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('touchmove', e => {
+      if (e.touches.length > 0) {
+        updateCrosshairAndMouse(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    });
+
+    // --- COLLISION SCANNER (RAYCAST) ---
+    const raycaster = new THREE.Raycaster();
+    let hoveredGroup = null;
+
+    function setStructureGlow(group, intensity) {
+      group.traverse(child => {
+        if (child.material && child.material.emissive) {
+          child.material.emissiveIntensity = intensity;
+        }
+      });
+    }
+
+    function runStructureScanner() {
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(buildingMeshes, true);
+
+      if (intersects.length > 0) {
+        let hitObj = intersects[0].object;
+        while (hitObj && !hitObj.userData.compound) {
+          hitObj = hitObj.parent;
+        }
+
+        if (hitObj && hoveredGroup !== hitObj) {
+          if (hoveredGroup) {
+            setStructureGlow(hoveredGroup, 0.2);
+            if (hoveredGroup.userData.platform) {
+              hoveredGroup.userData.platform.material.opacity = 0.25;
+              hoveredGroup.userData.platform.material.emissiveIntensity = 0.15;
+            }
+          }
+
+          hoveredGroup = hitObj;
+
+          setStructureGlow(hoveredGroup, 1.2);
+          if (hoveredGroup.userData.platform) {
+            hoveredGroup.userData.platform.material.opacity = 0.65;
+            hoveredGroup.userData.platform.material.emissiveIntensity = 0.9;
+          }
+
+          const comp = hoveredGroup.userData.compound;
+          const poly = hoveredGroup.userData.polymorph;
+          const idx = hoveredGroup.userData.floorIndex;
+          updateScannerHUD(comp, poly, idx, hoveredGroup.userData.worldX, hoveredGroup.userData.worldY);
+
+          const colorHex = '#' + comp.color.toString(16).padStart(6, '0');
+          document.getElementById('crosshair').style.borderColor = colorHex;
+          document.getElementById('hud').style.borderColor = colorHex;
+        }
+      } else {
+        if (hoveredGroup) {
+          setStructureGlow(hoveredGroup, 0.2);
+          if (hoveredGroup.userData.platform) {
+            hoveredGroup.userData.platform.material.opacity = 0.25;
+            hoveredGroup.userData.platform.material.emissiveIntensity = 0.15;
+          }
+          hoveredGroup = null;
+          clearScannerHUD();
+
+          document.getElementById('crosshair').style.borderColor = 'rgba(0, 255, 200, 0.7)';
+          document.getElementById('hud').style.borderColor = '#00ffcc';
+        }
+      }
+    }
+
+    function updateScannerHUD(comp, poly, activeIdx, xPos, yPos) {
+      const colorHex = '#' + comp.color.toString(16).padStart(6, '0');
+
+      document.getElementById('hud-content').innerHTML = `
+        <div class="compound-header">
+          <div class="compound-formula" style="border-color: ${colorHex}; color: ${colorHex}; box-shadow: 0 0 10px ${colorHex}55;">${comp.formula}</div>
+          <div class="compound-meta">
+            <div class="compound-name">${comp.name}</div>
+            <div class="compound-type">${comp.type}</div>
+          </div>
+        </div>
+        <div class="info-grid">
+          <div><strong>Grid Position:</strong> X: ${xPos.toFixed(1)}, Y: ${yPos.toFixed(1)}</div>
+        </div>
+        <div class="polymorph-section">
+          <div class="section-title" style="color: ${colorHex};">Lattice Locked (Level ${activeIdx + 1})</div>
+          <div style="font-size: 1.1rem; font-weight: bold; margin-bottom: 8px;">${poly.name}</div>
+          <p style="font-size: 0.88rem; line-height: 1.45; color: #ddd; margin: 0 0 10px 0;">
+            ${poly.desc}
+          </p>
+        </div>
+        <div class="scan-status" style="color: ${colorHex};">
+          Telemetry Active
+        </div>
+      `;
+    }
+
+    function clearScannerHUD() {
+      document.getElementById('hud-content').innerHTML = `
+        <div class="placeholder">Point camera crosshair directly at any floating crystalline polymorph...</div>
+      `;
+    }
+
+    // --- GAME ENGINE LOOP ---
+    const velocity = new THREE.Vector3();
+    const friction = 0.86;
+    const accelRate = 0.08;
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Camera Heading Vectors
+      const cosP = Math.cos(pitch);
+      const sinP = Math.sin(pitch);
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+
+      const forward = new THREE.Vector3(cosP * sinY, cosP * cosY, sinP).normalize();
+      const right = new THREE.Vector3(cosY, -sinY, 0).normalize();
+
+      const accel = new THREE.Vector3();
+
+      if (keys.ArrowUp) accel.addScaledVector(forward, accelRate);
+      if (keys.ArrowDown) accel.addScaledVector(forward, -accelRate);
+      if (keys.ArrowLeft) accel.addScaledVector(right, -accelRate);
+      if (keys.ArrowRight) accel.addScaledVector(right, accelRate);
+
+      velocity.add(accel);
+      velocity.multiplyScalar(friction);
+      camera.position.add(velocity);
+
+      // Confinement constraints keeping camera near the expanded city limits
+      camera.position.x = Math.max(-55, Math.min(55, camera.position.x));
+      camera.position.y = Math.max(-55, Math.min(55, camera.position.y));
+      camera.position.z = Math.max(0.6, Math.min(55, camera.position.z));
+
+      const target = new THREE.Vector3().copy(camera.position).add(forward);
+      camera.lookAt(target);
+
+      runStructureScanner();
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', onWindowResize, false);
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
